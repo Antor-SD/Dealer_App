@@ -1,0 +1,6 @@
+{
+  "name": "ডিলার খাতা",
+  "description": "মোবাইল ডিলারশিপ ব্যবসার স্টক, মেমো, বাকি ও সেল রিপোর্ট অ্যাপ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

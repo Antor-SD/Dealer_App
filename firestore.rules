@@ -1,0 +1,246 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDateKey(key) {
+      return key is string && key.size() == 10 && key.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidMonthKey(key) {
+      return key is string && key.size() == 7 && key.matches('^\\d{4}-\\d{2}$');
+    }
+
+    function isValidProfile(data) {
+      return data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 80 &&
+             (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 80)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 160));
+    }
+
+    function isValidProduct(data) {
+      return data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 40 &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 80 &&
+             data.variant is string && data.variant.size() <= 50 &&
+             data.buyPrice is int && data.buyPrice >= 0 && data.buyPrice <= 10000000 &&
+             data.sellPrice is int && data.sellPrice >= 0 && data.sellPrice <= 10000000 &&
+             data.stockQty is int && data.stockQty >= 0 && data.stockQty <= 100000 &&
+             data.lowStockThreshold is int && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 10000;
+    }
+
+    function isValidPriceHistory(data) {
+      return isValidId(data.productId) &&
+             data.oldBuyPrice is int && data.oldBuyPrice >= 0 && data.oldBuyPrice <= 10000000 &&
+             data.newBuyPrice is int && data.newBuyPrice >= 0 && data.newBuyPrice <= 10000000 &&
+             data.oldSellPrice is int && data.oldSellPrice >= 0 && data.oldSellPrice <= 10000000 &&
+             data.newSellPrice is int && data.newSellPrice >= 0 && data.newSellPrice <= 10000000 &&
+             data.reason is string && data.reason.size() <= 120;
+    }
+
+    function isValidStockLog(data) {
+      return isValidId(data.productId) &&
+             data.deltaQty is int && data.deltaQty >= -100000 && data.deltaQty <= 100000 &&
+             data.previousQty is int && data.previousQty >= 0 && data.previousQty <= 100000 &&
+             data.newQty is int && data.newQty >= 0 && data.newQty <= 100000 &&
+             data.note is string && data.note.size() <= 120;
+    }
+
+    function isValidCustomer(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.shopName is string && data.shopName.size() <= 80 &&
+             data.phone is string && data.phone.size() <= 24 &&
+             data.address is string && data.address.size() <= 160 &&
+             data.totalPurchase is int && data.totalPurchase >= 0 && data.totalPurchase <= 1000000000 &&
+             data.totalDue is int && data.totalDue >= 0 && data.totalDue <= 1000000000;
+    }
+
+    function isValidMemo(data) {
+      return data.memoNumber is string && data.memoNumber.size() >= 1 && data.memoNumber.size() <= 40 &&
+             data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerShopName is string && data.customerShopName.size() <= 80 &&
+             data.customerPhone is string && data.customerPhone.size() <= 24 &&
+             isValidDateKey(data.dateKey) &&
+             isValidMonthKey(data.monthKey) &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
+             data.items[0] is map &&
+             data.totalUnits is int && data.totalUnits >= 1 && data.totalUnits <= 100000 &&
+             data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 1000000000 &&
+             data.discount is int && data.discount >= 0 && data.discount <= data.subtotal &&
+             data.grandTotal is int && data.grandTotal == (data.subtotal - data.discount) &&
+             data.paidAmount is int && data.paidAmount >= 0 && data.paidAmount <= data.grandTotal &&
+             data.dueAmount is int && data.dueAmount == (data.grandTotal - data.paidAmount) &&
+             data.totalProfit is int && data.totalProfit >= -1000000000 && data.totalProfit <= 1000000000 &&
+             (!('commissionPercent' in data) || (data.commissionPercent is number && data.commissionPercent >= 0 && data.commissionPercent <= 100)) &&
+             data.note is string && data.note.size() <= 200;
+    }
+
+    function isValidPayment(data) {
+      return isValidId(data.customerId) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.amount is int && data.amount >= 1 && data.amount <= 1000000000 &&
+             data.method in ['CASH', 'BKASH', 'NAGAD', 'BANK'] &&
+             data.note is string && data.note.size() <= 120 &&
+             isValidDateKey(data.dateKey) &&
+             isValidMonthKey(data.monthKey);
+    }
+
+    match /users/{userId} {
+      // Dealer Shop Profile
+      match /profile/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(profileId) &&
+                         incoming().keys().hasAll(['shopName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['shopName', 'ownerName', 'phone', 'address', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidProfile(incoming());
+        allow update: if isOwner(userId) && isValidId(profileId) &&
+                         isValidProfile(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'ownerName', 'phone', 'address', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Products & Stock
+      match /products/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(productId) &&
+                         incoming().keys().hasAll(['brand', 'modelName', 'variant', 'buyPrice', 'sellPrice', 'stockQty', 'lowStockThreshold', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['brand', 'modelName', 'variant', 'buyPrice', 'sellPrice', 'stockQty', 'lowStockThreshold', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidProduct(incoming());
+        allow update: if isOwner(userId) && isValidId(productId) &&
+                         isValidProduct(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           // Action: Edit product info
+                           incoming().diff(existing()).affectedKeys().hasOnly(['brand', 'modelName', 'variant', 'lowStockThreshold', 'updatedAt']) ||
+                           // Action: Update prices (never touches past memos!)
+                           incoming().diff(existing()).affectedKeys().hasOnly(['buyPrice', 'sellPrice', 'updatedAt']) ||
+                           // Action: Adjust stock count
+                           incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedAt'])
+                         );
+        allow delete: if isOwner(userId) && isValidId(productId);
+
+        // Immutable price change audit history
+        match /priceHistory/{historyId} {
+          allow get: if isOwner(userId) && isValidId(productId) && isValidId(historyId);
+          allow list: if isOwner(userId) && isValidId(productId);
+          allow create: if isOwner(userId) && isValidId(productId) && isValidId(historyId) &&
+                           incoming().keys().hasAll(['productId', 'oldBuyPrice', 'newBuyPrice', 'oldSellPrice', 'newSellPrice', 'reason', 'createdAt']) &&
+                           incoming().keys().hasOnly(['productId', 'oldBuyPrice', 'newBuyPrice', 'oldSellPrice', 'newSellPrice', 'reason', 'createdAt']) &&
+                           incoming().productId == productId &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidPriceHistory(incoming());
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(productId) && isValidId(historyId);
+        }
+
+        // Immutable stock adjustment log
+        match /stockLogs/{logId} {
+          allow get: if isOwner(userId) && isValidId(productId) && isValidId(logId);
+          allow list: if isOwner(userId) && isValidId(productId);
+          allow create: if isOwner(userId) && isValidId(productId) && isValidId(logId) &&
+                           incoming().keys().hasAll(['productId', 'deltaQty', 'previousQty', 'newQty', 'note', 'createdAt']) &&
+                           incoming().keys().hasOnly(['productId', 'deltaQty', 'previousQty', 'newQty', 'note', 'createdAt']) &&
+                           incoming().productId == productId &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           isValidStockLog(incoming());
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(productId) && isValidId(logId);
+        }
+      }
+
+      // Customers & Baki Accounts
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(customerId) &&
+                         incoming().keys().hasAll(['name', 'shopName', 'phone', 'address', 'totalPurchase', 'totalDue', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'shopName', 'phone', 'address', 'totalPurchase', 'totalDue', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCustomer(incoming());
+        allow update: if isOwner(userId) && isValidId(customerId) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           // Action: Edit customer profile
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shopName', 'phone', 'address', 'updatedAt']) ||
+                           // Action: Apply memo sale totals
+                           incoming().diff(existing()).affectedKeys().hasOnly(['totalPurchase', 'totalDue', 'updatedAt']) ||
+                           // Action: Collect due payment
+                           incoming().diff(existing()).affectedKeys().hasOnly(['totalDue', 'updatedAt'])
+                         );
+        allow delete: if isOwner(userId) && isValidId(customerId) && existing().totalDue == 0;
+      }
+
+      // Immutable frozen sales memos
+      match /memos/{memoId} {
+        allow get: if isOwner(userId) && isValidId(memoId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(memoId) &&
+                         incoming().keys().hasAll([
+                           'memoNumber', 'customerId', 'customerName', 'customerShopName', 'customerPhone',
+                           'dateKey', 'monthKey', 'items', 'totalUnits', 'subtotal', 'discount',
+                           'grandTotal', 'paidAmount', 'dueAmount', 'totalProfit', 'note', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'memoNumber', 'customerId', 'customerName', 'customerShopName', 'customerPhone',
+                           'dateKey', 'monthKey', 'items', 'totalUnits', 'subtotal', 'discount', 'commissionPercent',
+                           'grandTotal', 'paidAmount', 'dueAmount', 'totalProfit', 'note', 'createdAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidMemo(incoming());
+        // Financial memos cannot be edited so historical reports never drift; owner may delete during full reset
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(memoId);
+      }
+
+      // Immutable due/baki payment receipts
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(paymentId) &&
+                         incoming().keys().hasAll(['customerId', 'customerName', 'amount', 'method', 'note', 'dateKey', 'monthKey', 'createdAt']) &&
+                         incoming().keys().hasOnly(['customerId', 'customerName', 'amount', 'method', 'note', 'dateKey', 'monthKey', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidPayment(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+    }
+  }
+}

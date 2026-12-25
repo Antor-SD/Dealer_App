@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "DealerProfile": {
+      "title": "DealerProfile",
+      "description": "Shop identity metadata used in memo headers and reports.",
+      "type": "object",
+      "properties": {
+        "shopName": { "type": "string", "description": "Mobile dealership shop name (1-80 chars)." },
+        "ownerName": { "type": "string", "description": "Proprietor name (optional, 0-80 chars)." },
+        "phone": { "type": "string", "description": "Shop phone number (optional, 0-24 chars)." },
+        "address": { "type": "string", "description": "Shop address (optional, 0-160 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on update." }
+      },
+      "required": ["shopName", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Mobile handset SKU with current stock count and live wholesale/dealer prices.",
+      "type": "object",
+      "properties": {
+        "brand": { "type": "string", "description": "Phone brand (1-40 chars)." },
+        "modelName": { "type": "string", "description": "Model name (1-80 chars)." },
+        "variant": { "type": "string", "description": "RAM/Storage or color variant (0-50 chars)." },
+        "buyPrice": { "type": "integer", "description": "Current purchase/cost price in BDT (>= 0)." },
+        "sellPrice": { "type": "integer", "description": "Current selling/dealer price in BDT (>= 0)." },
+        "stockQty": { "type": "integer", "description": "Current stock units (>= 0)." },
+        "lowStockThreshold": { "type": "integer", "description": "Alert threshold (>= 0)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on update." }
+      },
+      "required": ["brand", "modelName", "variant", "buyPrice", "sellPrice", "stockQty", "lowStockThreshold", "createdAt", "updatedAt"]
+    },
+    "PriceHistoryEntry": {
+      "title": "PriceHistoryEntry",
+      "description": "Immutable audit record of every product buy/sell price update.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "description": "Parent product document ID." },
+        "oldBuyPrice": { "type": "integer", "description": "Previous buy price in BDT." },
+        "newBuyPrice": { "type": "integer", "description": "Updated buy price in BDT." },
+        "oldSellPrice": { "type": "integer", "description": "Previous sell price in BDT." },
+        "newSellPrice": { "type": "integer", "description": "Updated sell price in BDT." },
+        "reason": { "type": "string", "description": "Optional reason note (0-120 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." }
+      },
+      "required": ["productId", "oldBuyPrice", "newBuyPrice", "oldSellPrice", "newSellPrice", "reason", "createdAt"]
+    },
+    "StockLogEntry": {
+      "title": "StockLogEntry",
+      "description": "Immutable audit record of manual stock adjustments.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "description": "Parent product document ID." },
+        "deltaQty": { "type": "integer", "description": "Units added (positive) or removed (negative)." },
+        "previousQty": { "type": "integer", "description": "Quantity before change." },
+        "newQty": { "type": "integer", "description": "Quantity after change." },
+        "note": { "type": "string", "description": "Optional note (0-120 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." }
+      },
+      "required": ["productId", "deltaQty", "previousQty", "newQty", "note", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Retailer or buyer account tracking lifetime purchase and live due balance.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Customer/retailer name (1-80 chars)." },
+        "shopName": { "type": "string", "description": "Customer shop name (0-80 chars)." },
+        "phone": { "type": "string", "description": "Phone number (0-24 chars)." },
+        "address": { "type": "string", "description": "Address (0-160 chars)." },
+        "totalPurchase": { "type": "integer", "description": "Cumulative purchase amount in BDT (>= 0)." },
+        "totalDue": { "type": "integer", "description": "Current unpaid baki balance in BDT (>= 0)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on update." }
+      },
+      "required": ["name", "shopName", "phone", "address", "totalPurchase", "totalDue", "createdAt", "updatedAt"]
+    },
+    "Memo": {
+      "title": "Memo",
+      "description": "Immutable sales memo storing frozen line-item price snapshots unaffected by later price changes.",
+      "type": "object",
+      "properties": {
+        "memoNumber": { "type": "string", "description": "Human-readable memo code (1-40 chars)." },
+        "customerId": { "type": "string", "description": "Linked customer document ID or walk_in." },
+        "customerName": { "type": "string", "description": "Frozen customer name snapshot." },
+        "customerShopName": { "type": "string", "description": "Frozen customer shop snapshot." },
+        "customerPhone": { "type": "string", "description": "Frozen customer phone snapshot." },
+        "dateKey": { "type": "string", "description": "Local date key yyyy-MM-dd for daily reports." },
+        "monthKey": { "type": "string", "description": "Local month key yyyy-MM for monthly reports." },
+        "items": { "type": "array", "description": "Bounded array (1-30) of frozen MemoLineItem maps." },
+        "totalUnits": { "type": "integer", "description": "Total handset units sold in this memo." },
+        "subtotal": { "type": "integer", "description": "Sum of frozen line totals before discount." },
+        "discount": { "type": "integer", "description": "Flat discount applied to this memo." },
+        "grandTotal": { "type": "integer", "description": "Net payable total (subtotal - discount)." },
+        "paidAmount": { "type": "integer", "description": "Amount paid at memo creation." },
+        "dueAmount": { "type": "integer", "description": "Remaining due/baki added for this memo." },
+        "totalProfit": { "type": "integer", "description": "Frozen profit computed from snapshot buy/sell prices minus discount." },
+        "note": { "type": "string", "description": "Optional memo note (0-200 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." }
+      },
+      "required": [
+        "memoNumber", "customerId", "customerName", "customerShopName", "customerPhone",
+        "dateKey", "monthKey", "items", "totalUnits", "subtotal", "discount",
+        "grandTotal", "paidAmount", "dueAmount", "totalProfit", "note", "createdAt"
+      ]
+    },
+    "DuePayment": {
+      "title": "DuePayment",
+      "description": "Immutable due/baki collection receipt recorded against a customer ledger.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "description": "Customer document ID." },
+        "customerName": { "type": "string", "description": "Frozen customer name snapshot." },
+        "amount": { "type": "integer", "description": "Collected amount in BDT (> 0)." },
+        "method": { "type": "string", "enum": ["CASH", "BKASH", "NAGAD", "BANK"], "description": "Payment channel." },
+        "note": { "type": "string", "description": "Optional payment note (0-120 chars)." },
+        "dateKey": { "type": "string", "description": "Local date key yyyy-MM-dd." },
+        "monthKey": { "type": "string", "description": "Local month key yyyy-MM." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on creation." }
+      },
+      "required": ["customerId", "customerName", "amount", "method", "note", "dateKey", "monthKey", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/DealerProfile" },
+      "description": "Dealer shop header settings owned by userId."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Mobile catalog and current stock counts owned by userId."
+    },
+    "/users/{userId}/products/{productId}/priceHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/PriceHistoryEntry" },
+      "description": "Immutable price change audit entries per product."
+    },
+    "/users/{userId}/products/{productId}/stockLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StockLogEntry" },
+      "description": "Immutable stock adjustment log entries per product."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Retailer/buyer accounts and current baki balance owned by userId."
+    },
+    "/users/{userId}/memos/{memoId}": {
+      "schema": { "$ref": "#/entities/Memo" },
+      "description": "Immutable frozen sales memos owned by userId."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/DuePayment" },
+      "description": "Immutable due collection payment receipts owned by userId."
+    }
+  }
+}

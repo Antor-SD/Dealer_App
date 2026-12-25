@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">ডিলার খাতা</string>
+    <string name="tagline">মোবাইল ডিলারশিপের স্মার্ট হিসাব</string>
+    <string name="sign_in_google">Google দিয়ে সাইন ইন করুন</string>
+    <string name="sign_in_subtitle">আপনার স্টক, মেমো, পণ্যের দামের ইতিহাস, বাকির হিসাব ও সেল রিপোর্ট ক্লাউডে নিরাপদ থাকবে।</string>
+    <string name="nav_home">হোম</string>
+    <string name="nav_stock">স্টক</string>
+    <string name="nav_memo">মেমো</string>
+    <string name="nav_baki">বাকি</string>
+    <string name="nav_report">রিপোর্ট</string>
+    <string name="currency_symbol">৳</string>
+    <string name="default_shop_name">আমার মোবাইল ডিলারশিপ</string>
+    <string name="walk_in_customer">নগদ ক্রেতা</string>
+    <string name="sign_out">সাইন আউট</string>
+</resources>
